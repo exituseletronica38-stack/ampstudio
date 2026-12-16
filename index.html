@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AmpStudio — Pedaleira Online</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0e1015">
+<style>
+:root{--bg-dark:#0e1015;--panel-bg:#171b24;--card-bg:#1f2532;--border:#2e3648;--accent:#00e5ff;--accent-glow:rgba(0,229,255,.25);--orange:#ff6d00;--green:#00e676;--red:#ff1744;--text-main:#f1f5f9;--text-muted:#94a3b8}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+body{background:var(--bg-dark);color:var(--text-main);padding:16px;min-height:100vh}
+.topbar,.player-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;background:var(--panel-bg);border:1px solid var(--border);border-radius:12px;padding:14px 20px;margin-bottom:16px;gap:12px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-badge{background:linear-gradient(135deg,var(--accent),#07f);color:#000;font-weight:900;padding:6px 10px;border-radius:6px;font-size:.85rem;letter-spacing:1px}
+.brand h1{font-size:1.25rem;font-weight:800}.brand span{color:var(--accent)}
+.controls-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.btn{background:var(--card-bg);color:var(--text-main);border:1px solid var(--border);padding:9px 14px;border-radius:8px;cursor:pointer;font-weight:600;font-size:.85rem;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{border-color:var(--accent);color:var(--accent)}.btn:disabled{opacity:.45;cursor:default}
+.btn-power{border-color:var(--green);color:var(--green)}
+.btn-power.active{background:var(--green);color:#000}
+.screen-panel{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px}
+.lcd-display,.tuner-box{background:#080a0e;border:2px solid #262e3d;border-radius:12px;padding:18px}
+.lcd-header{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;color:var(--text-muted);font-size:.8rem;text-transform:uppercase}
+.preset-title{font-size:1.9rem;font-weight:800;color:var(--accent);margin:8px 0;text-shadow:0 0 12px var(--accent-glow)}
+.preset-desc{color:#cbd5e1;font-size:.9rem}
+.tuner-box{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.tuner-note{font-size:2.4rem;font-weight:900;color:var(--green);line-height:1}
+.tuner-freq{font-size:.8rem;color:var(--text-muted);margin-top:4px}
+.meter-bar{width:100%;height:8px;background:#1e293b;border-radius:4px;margin-top:10px;overflow:hidden}
+.meter-fill{height:100%;width:0;background:var(--green);transition:width .08s}
+.section-title{font-size:.9rem;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:10px}
+.presets-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px;background:var(--panel-bg);padding:14px;border-radius:12px;border:1px solid var(--border);margin-bottom:16px}
+.preset-btn{background:var(--card-bg);border:1px solid var(--border);color:var(--text-main);padding:10px;border-radius:8px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:3px;min-width:0}
+.preset-btn.active{background:rgba(0,229,255,.16);border-color:var(--accent);box-shadow:0 0 12px var(--accent-glow)}
+.preset-num{font-size:.72rem;color:var(--accent);font-weight:700}
+.preset-name{font-size:.88rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chain-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:16px}
+.pedal{background:var(--panel-bg);border:1px solid var(--border);border-radius:12px;padding:14px}
+.pedal-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid var(--border);padding-bottom:8px}
+.pedal-title{font-weight:800;font-size:.9rem}
+.led{width:22px;height:22px;border-radius:50%;background:#334155;cursor:pointer;border:4px solid #171b24;padding:0}
+.led.on{background:var(--red);box-shadow:0 0 10px var(--red)}
+.knob-row{display:flex;flex-direction:column;gap:8px}
+.control-group{display:flex;flex-direction:column;gap:3px}
+.control-label{display:flex;justify-content:space-between;font-size:.75rem;color:var(--text-muted)}
+input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer}
+select{background:var(--card-bg);color:var(--text-main);border:1px solid var(--border);padding:8px;border-radius:6px;font-size:.8rem;width:100%}
+.controls-top select{width:auto;max-width:220px}
+audio{height:34px;max-width:100%}
+@media(max-width:850px){.screen-panel{grid-template-columns:1fr}}
+@media(max-width:560px){body{padding:10px}.presets-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}.chain-grid{grid-template-columns:1fr}.controls-top,.controls-top .btn,.controls-top select{width:100%;max-width:none}.preset-title{font-size:1.4rem}input[type=range]{height:30px}}
+
+.topbar{position:relative}
+.brand h1{font-size:1.4rem;letter-spacing:-.02em}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px}
+.tools .sep{width:1px;height:26px;background:var(--border)}
+.bpm{display:flex;align-items:center;gap:6px;color:var(--text-muted);font-size:.8rem}
+.bpm input{width:66px;background:var(--card-bg);color:var(--text-main);border:1px solid var(--border);border-radius:6px;padding:7px}
+#toolStatus{font-size:.8rem;color:var(--text-muted)}
+#btnMetro[aria-pressed=true]{background:var(--accent);color:#000}
+.dirty::after{content:" • não salvo";font-size:.8rem;color:var(--orange);text-shadow:none}
+.chain-grid .knob-row{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:12px}
+.chain-grid .control-group{align-items:center;min-width:72px}
+.chain-grid .control-label{flex-direction:column;align-items:center;gap:2px;text-align:center}
+.knob{position:relative;width:62px;height:62px;border-radius:50%;background:conic-gradient(from 225deg,var(--accent) calc(var(--p)*270deg),#2e3648 0 270deg,transparent 0);touch-action:none;cursor:ns-resize}
+.knob::before{content:"";position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a4357,#141821 75%);box-shadow:0 3px 8px #000a}
+.knob::after{content:"";position:absolute;left:calc(50% - 1.5px);top:10px;width:3px;height:14px;border-radius:2px;background:#fff;transform-origin:1.5px 21px;transform:rotate(calc(var(--p)*270deg - 135deg))}
+.knob input{position:absolute;inset:0;opacity:0;width:100%!important;height:100%!important;pointer-events:none}
+.knob:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+body.stage .presets-grid,body.stage .chain-grid,body.stage .section-title,body.stage .player-bar,body.stage .controls-top>:not(#btnPower):not(#btnStage),body.stage .tools>:not(#btnPrev):not(#btnNext):not(#btnTap){display:none}
+body.stage .screen-panel{grid-template-columns:1fr}
+body.stage .lcd-display{min-height:42vh;text-align:center;justify-content:center}
+body.stage .lcd-header{justify-content:center}
+body.stage .preset-title{font-size:clamp(2.2rem,9vw,6rem)}
+body.stage .tools .btn{flex:1;padding:24px;font-size:1.2rem}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand"><h1>Amp<span>Studio</span></h1></div>
+  <div class="controls-top">
+    <button id="btnPower" class="btn btn-power">Ligar áudio</button>
+    <select id="inputDevice" aria-label="Entrada de áudio"><option value="">Entrada padrão</option></select>
+    <button id="btnSaveUser" class="btn">Salvar</button>
+    <button id="btnReset" class="btn">Restaurar</button>
+    <button id="btnStage" class="btn">Modo palco</button>
+    <button id="btnExport" class="btn">Exportar</button>
+    <label class="btn">Importar <input type="file" id="importFile" accept=".json" hidden></label>
+  </div>
+</div>
+<div class="screen-panel">
+  <div class="lcd-display">
+    <div class="lcd-header"><span id="lcdBank"></span><span id="audioStatus">ÁUDIO: DESLIGADO (CLIQUE EM LIGAR)</span></div>
+    <div class="preset-title" id="lcdTitle"></div>
+    <div class="preset-desc" id="lcdDesc"></div>
+  </div>
+  <div class="tuner-box">
+    <div class="tuner-note" id="noteDisplay">--</div>
+    <div class="tuner-freq" id="freqDisplay">Nível de Entrada USB</div>
+    <div class="meter-bar"><div class="meter-fill" id="levelMeter"></div></div>
+  </div>
+</div>
+<div class="tools">
+  <button id="btnPrev" class="btn">‹ Anterior</button>
+  <button id="btnNext" class="btn">Próximo ›</button>
+  <span class="sep"></span>
+  <button id="btnTap" class="btn">Tap tempo</button>
+  <label class="bpm">BPM <input type="number" id="bpm" min="40" max="240" value="100"></label>
+  <button id="btnMetro" class="btn" aria-pressed="false">Metrônomo</button>
+  <span class="sep"></span>
+  <button id="btnMidi" class="btn">Pedal MIDI</button>
+  <label class="btn">Carregar IR (.wav)<input type="file" id="irFile" accept=".wav,audio/wav" hidden></label>
+  <span id="toolStatus" role="status"></span>
+</div>
+<div class="section-title">Banco de 20 Timbres (clique ou use as teclas 1-0 / Q-P)</div>
+<div class="presets-grid" id="presetsGrid"></div>
+<div class="section-title">Cadeia de Sinal (clique no LED para ligar/desligar o pedal)</div>
+<div class="chain-grid"><div class="pedal"><div class="pedal-top"><span class="pedal-title" style="color:#38bdf8">1. GATE / COMP</span><button class="led" data-pedal="comp" aria-label="Ligar/desligar 1. GATE / COMP"></button></div><div class="knob-row"><div class="control-group"><div class="control-label"><span>Noise gate</span><span id="val_gate"></span></div><input type="range" id="gate" aria-label="Noise gate" min="0" max="100"></div><div class="control-group"><div class="control-label"><span>Compressor</span><span id="val_comp"></span></div><input type="range" id="comp" aria-label="Compressor" min="0" max="100"></div></div></div><div class="pedal"><div class="pedal-top"><span class="pedal-title" style="color:#f472b6">2. WAH / FILTRO</span><button class="led" data-pedal="wah" aria-label="Ligar/desligar 2. WAH / FILTRO"></button></div><div class="knob-row"><div class="control-group"><div class="control-label"><span>Frequência Wah</span><span id="val_wah"></span></div><input type="range" id="wah" aria-label="Frequência Wah" min="350" max="2400"></div></div></div><div class="pedal"><div class="pedal-top"><span class="pedal-title" style="color:#fb923c">3. OVERDRIVE / DIST</span><button class="led" data-pedal="drive" aria-label="Ligar/desligar 3. OVERDRIVE / DIST"></button></div><div class="knob-row"><div class="control-group"><div class="control-label"><span>Ganho (Drive)</span><span id="val_drive"></span></div><input type="range" id="drive" aria-label="Ganho (Drive)" min="0" max="100"></div><div class="control-group"><div class="control-label"><span>Tone (Brilho)</span><span id="val_tone"></span></div><input type="range" id="tone" aria-label="Tone (Brilho)" min="0" max="100"></div></div></div><div class="pedal"><div class="pedal-top"><span class="pedal-title" style="color:#facc15">4. AMP & GABINETE</span><button class="led" data-pedal="amp" aria-label="Ligar/desligar 4. AMP & GABINETE"></button></div><div class="knob-row"><select id="cab" aria-label="Gabinete"><option value="twin">Combo 2x12 Limpo</option><option value="ac30">Britânico 2x12 Crunch</option><option value="marshall">Stack 4x12 Rock</option><option value="mesa">4x12 Moderno High Gain</option><option value="ir">Meu IR (.wav)</option></select></div></div><div class="pedal"><div class="pedal-top"><span class="pedal-title" style="color:#a3e635">5. EQUALIZADOR</span><button class="led" data-pedal="eq" aria-label="Ligar/desligar 5. EQUALIZADOR"></button></div><div class="knob-row"><div class="control-group"><div class="control-label"><span>Graves</span><span id="val_bass"></span></div><input type="range" id="bass" aria-label="Graves" min="-12" max="12"></div><div class="control-group"><div class="control-label"><span>Médios</span><span id="val_mid"></span></div><input type="range" id="mid" aria-label="Médios" min="-12" max="12"></div><div class="control-group"><div class="control-label"><span>Agudos</span><span id="val_treble"></span></div><input type="range" id="treble" aria-label="Agudos" min="-12" max="12"></div></div></div><div class="pedal"><div class="pedal-top"><span class="pedal-title" style="color:#c084fc">6. CHORUS</span><button class="led" data-pedal="mod" aria-label="Ligar/desligar 6. CHORUS"></button></div><div class="knob-row"><div class="control-group"><div class="control-label"><span>Velocidade</span><span id="val_rate"></span></div><input type="range" id="rate" aria-label="Velocidade" min="0" max="100"></div><div class="control-group"><div class="control-label"><span>Profundidade</span><span id="val_depth"></span></div><input type="range" id="depth" aria-label="Profundidade" min="0" max="100"></div></div></div><div class="pedal"><div class="pedal-top"><span class="pedal-title" style="color:#2dd4bf">7. DELAY</span><button class="led" data-pedal="delay" aria-label="Ligar/desligar 7. DELAY"></button></div><div class="knob-row"><div class="control-group"><div class="control-label"><span>Tempo</span><span id="val_time"></span></div><input type="range" id="time" aria-label="Tempo" min="40" max="900"></div><div class="control-group"><div class="control-label"><span>Repetições</span><span id="val_fb"></span></div><input type="range" id="fb" aria-label="Repetições" min="0" max="80"></div><div class="control-group"><div class="control-label"><span>Volume</span><span id="val_dmix"></span></div><input type="range" id="dmix" aria-label="Volume" min="0" max="100"></div></div></div><div class="pedal"><div class="pedal-top"><span class="pedal-title" style="color:#818cf8">8. REVERB</span><button class="led" data-pedal="reverb" aria-label="Ligar/desligar 8. REVERB"></button></div><div class="knob-row"><div class="control-group"><div class="control-label"><span>Quantidade</span><span id="val_rmix"></span></div><input type="range" id="rmix" aria-label="Quantidade" min="0" max="100"></div></div></div><div class="pedal"><div class="pedal-top"><span class="pedal-title" style="color:#f1f5f9">9. SAÍDA</span></div><div class="knob-row"><div class="control-group"><div class="control-label"><span>Volume geral</span><span id="val_master"></span></div><input type="range" id="master" aria-label="Volume geral" min="0" max="100"></div></div></div></div>
+<div class="player-bar">
+  <button id="btnRec" class="btn" disabled>Gravar</button>
+  <audio id="player" controls></audio>
+  <a id="download" class="btn" hidden>Baixar gravação</a>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const FIELDS = ['gate','comp','wah','drive','tone','bass','mid','treble','rate','depth','time','fb','dmix','rmix','master'];
+const PEDALS = ['comp','wah','drive','amp','eq','mod','delay','reverb'];
+// nome, descrição, pedais ligados, cab, [gate,comp,wah,drive,tone,bass,mid,treble,rate,depth,time,fb,dmix,rmix,master]
+const TRIMS = /*TRIMS*/[1.26, 1.31, 1.07, 1.25, 1.22, 1.26, 0.73, 0.44, 1.08, 0.46, 0.42, 0.41, 1.03, 0.41, 0.47, 0.53, 0.53, 3, 0.57, 1.0];
+const storeGet = k => { try { return localStorage.getItem(k); } catch(e) { return null; } };
+const storeSet = (k,v) => { try { localStorage.setItem(k,v); return true; } catch(e) { return false; } };
+const RAW = [
+ ['Clean Cristalino','Limpo brilhante para bases e dedilhados.','comp drive amp eq reverb','twin',[10,45,900,5,70,0,-1,3,20,30,350,25,20,20,75]],
+ ['Clean Quente','Limpo encorpado para jazz e MPB.','comp amp eq reverb','twin',[10,35,900,0,40,3,1,-3,20,30,350,25,20,18,75]],
+ ['Clean Chorus','Limpo largo, anos 80.','comp amp eq mod reverb','twin',[10,45,900,0,65,0,0,2,30,55,350,25,20,25,75]],
+ ['Funk Estalado','Compressão forte para levadas.','comp amp eq','twin',[15,75,900,0,75,-3,1,4,20,30,350,25,20,0,75]],
+ ['Worship Ambiente','Delay longo e reverb amplo.','comp amp mod delay reverb','ac30',[10,40,900,0,60,0,0,1,15,30,480,45,35,55,70]],
+ ['Dedilhado Espacial','Para arpejos lentos.','comp amp mod delay reverb','twin',[10,45,900,0,55,0,-2,2,12,45,620,50,35,60,70]],
+ ['Blues Suave','Leve saturação que responde à palhetada.','comp drive amp eq reverb','ac30',[12,30,900,28,55,1,2,0,20,30,300,20,15,20,72]],
+ ['Blues Lead','Solo cantante com um toque de delay.','comp drive amp eq delay reverb','ac30',[18,40,900,45,55,0,4,0,20,30,360,25,22,22,70]],
+ ['Country Slapback','Eco curto e ataque definido.','comp amp eq delay reverb','twin',[10,65,900,0,75,-2,0,4,20,30,110,10,35,12,75]],
+ ['Crunch Brit','Base de rock com médios presentes.','comp drive amp eq reverb','ac30',[20,25,900,50,60,0,2,2,20,30,300,20,15,15,68]],
+ ['Rock Clássico','Stack de rock para riffs.','comp drive amp eq reverb','marshall',[22,20,900,62,60,1,3,1,20,30,300,20,15,14,66]],
+ ['Hard Rock Lead','Sustain para solos.','comp drive amp eq delay reverb','marshall',[28,35,900,75,58,0,4,1,20,30,400,30,25,20,64]],
+ ['Indie Jangle','Brilho com chorus leve.','comp drive amp eq mod reverb','ac30',[12,45,900,18,75,-2,0,4,35,35,300,20,15,28,72]],
+ ['Grunge','Saturação densa e crua.','drive amp eq mod','marshall',[28,0,900,80,45,3,-1,0,18,40,300,20,15,0,62]],
+ ['Punk','Ataque direto, sem efeitos.','drive amp eq','marshall',[30,0,900,70,65,0,3,2,20,30,300,20,15,0,64]],
+ ['Metal Base','Palm mute firme com médios reduzidos.','comp drive amp eq','mesa',[45,20,900,85,55,4,-5,3,20,30,300,20,15,0,60]],
+ ['Metal Lead','Ganho alto com delay para solos.','comp drive amp eq delay reverb','mesa',[40,30,900,88,55,1,2,1,20,30,420,30,25,20,60]],
+ ['Wah Funk','Ajuste o wah no controle de frequência.','comp wah drive amp reverb','twin',[15,55,1100,15,65,0,0,0,20,30,300,20,15,12,70]],
+ ['Fuzz Vintage','Saturação extrema e fechada.','drive amp eq reverb','marshall',[35,0,900,100,35,3,2,-3,20,30,300,20,15,15,56]],
+ ['Dub Reggae','Delay marcado e graves cheios.','comp amp eq delay reverb','twin',[12,40,900,0,45,4,-1,-1,20,30,500,55,40,30,72]]
+];
+const FACTORY = RAW.map(([name,desc,on,cab,v]) => {
+  const p = {name, desc, cab, on:Object.fromEntries(PEDALS.map(k => [k, on.split(' ').includes(k)]))};
+  FIELDS.forEach((f,i) => p[f] = v[i]);
+  p.trim = TRIMS[RAW.findIndex(r => r[0] === name)];
+  return p;
+});
+const KEYS = '1234567890qwertyuiop';
+const STORE = 'ampstudio-bank-v1';
+const copy = o => JSON.parse(JSON.stringify(o));
+
+// Aceita apenas valores válidos de um banco salvo ou importado
+function cleanBank(data){
+  if (!Array.isArray(data) || data.length !== 20) throw new Error('o banco precisa ter 20 presets');
+  return data.map((s,i) => {
+    const p = copy(FACTORY[i]);
+    if (!s || typeof s !== 'object') return p;
+    if (typeof s.name === 'string') p.name = s.name.slice(0,40);
+    if (typeof s.desc === 'string') p.desc = s.desc.slice(0,120);
+    if (['twin','ac30','marshall','mesa','ir'].includes(s.cab)) p.cab = s.cab;
+    FIELDS.forEach(f => {
+      if (Number.isFinite(s[f])) p[f] = Math.min(+$(f).max, Math.max(+$(f).min, s[f]));
+    });
+    if (Number.isFinite(s.trim)) p.trim = Math.min(4, Math.max(.1, s.trim));
+    PEDALS.forEach(k => { if (typeof s.on?.[k] === 'boolean') p.on[k] = s.on[k]; });
+    return p;
+  });
+}
+let bank = copy(FACTORY);
+try { const saved = localStorage.getItem(STORE); if (saved) bank = cleanBank(JSON.parse(saved)); } catch(e) {}
+const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(bank)); return true; } catch(e) { return false; } };
+
+let irData = storeGet('ampstudio-ir'), irBuffer = null;
+let index = 0, cur = copy(bank[0]);
+let ctx = null, nodes = null, stream = null, timer = null, recorder = null, starting = false;
+
+/* ---------- Interface ---------- */
+function label(f){
+  const v = cur[f];
+  if (f === 'wah') return v + ' Hz';
+  if (f === 'time') return v + ' ms';
+  if (['bass','mid','treble'].includes(f)) return (v>0?'+':'') + v + ' dB';
+  return v + '%';
+}
+function render(){
+  FIELDS.forEach(f => { $(f).value = cur[f]; $('val_'+f).textContent = label(f); });
+  $('cab').value = cur.cab;
+  document.querySelectorAll('.led').forEach(l => {
+    l.classList.toggle('on', cur.on[l.dataset.pedal]);
+    l.setAttribute('aria-pressed', cur.on[l.dataset.pedal]);
+  });
+  FIELDS.forEach(drawKnob); markDirty();
+}
+function renderPresets(){
+  $('presetsGrid').replaceChildren(...bank.map((p,i) => {
+    const b = document.createElement('button');
+    b.className = 'preset-btn' + (i === index ? ' active' : '');
+    const n = document.createElement('span'); n.className = 'preset-num';
+    n.textContent = `${String(i+1).padStart(2,'0')} • [${KEYS[i].toUpperCase()}]`;
+    const t = document.createElement('span'); t.className = 'preset-name'; t.textContent = p.name;
+    b.append(n,t); b.onclick = () => load(i);
+    return b;
+  }));
+  const num = String(index+1).padStart(2,'0');
+  $('lcdBank').textContent = `PRESET ${index+1}/20 • ATALHO: [${KEYS[index].toUpperCase()}]`;
+  $('lcdTitle').textContent = `${num}. ${bank[index].name}`;
+  $('lcdDesc').textContent = bank[index].desc;
+}
+function load(i){ index = i; cur = copy(bank[i]); renderPresets(); render(); apply(); }
+
+FIELDS.forEach(f => $(f).oninput = e => { cur[f] = +e.target.value; $('val_'+f).textContent = label(f); drawKnob(f); markDirty(); apply(); });
+$('cab').onchange = e => { cur.cab = e.target.value; markDirty(); apply();
+  if (cur.cab === 'ir' && !irData) say('Carregue um arquivo IR (.wav)'); };
+document.querySelectorAll('.led').forEach(l => l.onclick = () => { cur.on[l.dataset.pedal] = !cur.on[l.dataset.pedal]; render(); apply(); });
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.tagName === 'SELECT') return;
+  const i = KEYS.indexOf(e.key.toLowerCase());
+  if (i >= 0 && e.key.length === 1) load(i);
+});
+$('btnSaveUser').onclick = () => {
+  bank[index] = copy(cur);
+  $('audioStatus').textContent = persist() ? 'PRESET SALVO' : 'NÃO DEU PARA SALVAR: EXPORTE O BANCO';
+  markDirty();
+};
+$('btnReset').onclick = () => { bank[index] = copy(FACTORY[index]); persist(); load(index); };
+$('btnExport').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(bank,null,2)], {type:'application/json'}));
+  a.download = 'ampstudio-banco.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('importFile').onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try { bank = cleanBank(JSON.parse(await file.text())); persist(); load(index); $('audioStatus').textContent = 'BANCO IMPORTADO'; }
+  catch(err) { alert('Não consegui importar: ' + err.message); }
+  e.target.value = '';
+};
+
+/* ---------- Áudio ---------- */
+function driveCurve(amount, asym = 0){
+  const k = Math.pow(amount/100, 2) * 30 + 0.05, c = new Float32Array(2048), zero = Math.tanh(k*asym);
+  for (let i = 0; i < c.length; i++){ const x = i/(c.length-1)*2-1; c[i] = (Math.tanh(k*(x+asym))-zero)/(Math.tanh(k*(1+asym))-zero); }
+  return c;
+}
+function filter(type, freq, q = 0.7){ const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; return f; }
+function gain(v = 1){ const g = ctx.createGain(); g.gain.value = v; return g; }
+function chain(...n){ for (let i = 0; i < n.length-1; i++) n[i].connect(n[i+1]); return n[n.length-1]; }
+// Bloco com caminho direto (dry) e processado (wet)
+function block(src, first, last){
+  const dry = gain(), wet = gain(0), out = gain();
+  src.connect(dry).connect(out); src.connect(first); last.connect(wet).connect(out);
+  return {dry, wet, out};
+}
+function impulse(seconds){
+  const len = ctx.sampleRate*seconds, b = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++){ const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/len, 3); }
+  return b;
+}
+// Noise gate rodando dentro do processamento de áudio
+const GATE_SRC = `registerProcessor('gate', class extends AudioWorkletProcessor {
+  static get parameterDescriptors(){ return [{name:'threshold', defaultValue:0, automationRate:'k-rate'}]; }
+  constructor(){ super(); this.env = 0; this.g = 1; this.hold = 0; }
+  process(inputs, outputs, params){
+    const x = inputs[0][0], y = outputs[0][0]; if (!x) return true;
+    const th = params.threshold[0], rel = Math.exp(-1/(sampleRate*0.02)), up = 1-Math.exp(-1/(sampleRate*0.001)), down = 1-Math.exp(-1/(sampleRate*0.06));
+    for (let i = 0; i < x.length; i++){
+      this.env = Math.max(Math.abs(x[i]), this.env*rel);
+      if (this.env >= th) this.hold = sampleRate*0.1; else if (this.hold > 0) this.hold--;
+      const open = th <= 0 || this.hold > 0;
+      this.g += ((open?1:0) - this.g) * (open?up:down);
+      y[i] = x[i]*this.g;
+    }
+    return true;
+  }
+});`;
+let gateReady = false;
+async function loadGate(){
+  gateReady = false;
+  for (const url of [URL.createObjectURL(new Blob([GATE_SRC], {type:'text/javascript'})), 'data:text/javascript,' + encodeURIComponent(GATE_SRC)]){
+    try { await ctx.audioWorklet.addModule(url); gateReady = true; return; } catch(e) {}
+  }
+}
+function powerCurve(){
+  const c = new Float32Array(2048);
+  for (let i = 0; i < c.length; i++){ const x = i/(c.length-1)*2-1; c[i] = Math.tanh(1.3*x)/1.3; }
+  return c;
+}
+async function decodeIR(){
+  irBuffer = null;
+  if (!irData || !ctx) return;
+  try { irBuffer = await ctx.decodeAudioData(Uint8Array.from(atob(irData), c => c.charCodeAt(0)).buffer); } catch(e) {}
+}
+function build(source){
+  const n = {};
+  source = source || ctx.createMediaStreamSource(stream);
+  n.input = gain(); n.input.channelCount = 1; n.input.channelCountMode = 'explicit';
+  source.connect(n.input);
+  n.analyser = ctx.createAnalyser(); n.analyser.fftSize = 4096; n.input.connect(n.analyser);
+  n.gate = gateReady ? new AudioWorkletNode(ctx, 'gate', {numberOfInputs:1, outputChannelCount:[1], channelCount:1, channelCountMode:'explicit'}) : gain();
+  n.input.connect(n.gate);
+
+  n.comp = ctx.createDynamicsCompressor(); n.comp.attack.value = 0.005; n.comp.release.value = 0.15;
+  n.bComp = block(n.gate, n.comp, n.comp);
+  n.wah = filter('bandpass', 900, 3.5); const wahGain = gain(6.5); n.wah.connect(wahGain);
+  n.bWah = block(n.bComp.out, n.wah, wahGain);
+
+  n.tight = filter('highpass', 90); n.shaper = ctx.createWaveShaper(); n.shaper.oversample = '4x';
+  n.tone = filter('lowpass', 5000); n.level = gain();
+  n.inter = filter('highpass', 120); n.stage2 = ctx.createWaveShaper(); n.stage2.oversample = '4x';
+  chain(n.tight, n.shaper, n.inter, filter('lowpass', 7500), n.stage2, n.tone, n.level);
+  n.bDrive = block(n.bWah.out, n.tight, n.level);
+
+  n.power = ctx.createWaveShaper(); n.power.curve = powerCurve(); n.power.oversample = '2x';
+  n.cabHp = filter('highpass', 80); n.cabBody = filter('peaking', 400, 1);
+  n.cabPres = filter('peaking', 2500, 1); n.cabLp = filter('lowpass', 6000); n.cabLp2 = filter('lowpass', 6500);
+  chain(n.cabHp, n.cabBody, n.cabPres, n.cabLp, n.cabLp2);
+  n.cabOut = gain(); n.power.connect(n.cabHp); n.cabLp2.connect(n.cabOut);
+  n.irOut = gain(0);
+  if (irBuffer){ const conv = ctx.createConvolver(); conv.normalize = false; conv.buffer = irBuffer;
+    let energy = 0; irBuffer.getChannelData(0).forEach(x => energy += x*x);
+    const irGain = gain(energy ? 1/Math.sqrt(energy) : 1); conv.connect(irGain); n.power.connect(conv); irGain.connect(n.irOut); }
+  const ampSum = gain(); n.cabOut.connect(ampSum); n.irOut.connect(ampSum);
+  n.bAmp = block(n.bDrive.out, n.power, ampSum);
+
+  n.bass = filter('lowshelf', 150); n.mid = filter('peaking', 800, 0.8); n.treble = filter('highshelf', 3200);
+  chain(n.bass, n.mid, n.treble);
+  n.bEq = block(n.bAmp.out, n.bass, n.treble);
+
+  // Chorus
+  n.chorus = ctx.createDelay(0.05); n.chorus.delayTime.value = 0.015;
+  n.lfo = ctx.createOscillator(); n.lfoDepth = gain(0); n.lfo.connect(n.lfoDepth).connect(n.chorus.delayTime); n.lfo.start();
+  n.bMod = block(n.bEq.out, n.chorus, n.chorus);
+
+  // Delay
+  n.delay = ctx.createDelay(1); n.fb = gain(0); const damp = filter('lowpass', 3500);
+  chain(n.delay, damp, n.fb, n.delay);
+  n.bDelay = block(n.bMod.out, n.delay, damp);
+
+  // Reverb
+  n.verb = ctx.createConvolver(); n.verb.buffer = impulse(2.4);
+  n.bReverb = block(n.bDelay.out, n.verb, n.verb);
+
+  n.master = gain(); const limit = ctx.createWaveShaper();
+  const c = new Float32Array(2048);
+  for (let i = 0; i < c.length; i++){ const x = i/(c.length-1)*2-1, a = Math.abs(x); c[i] = Math.sign(x)*(a < 0.7 ? a : 0.7 + 0.28*Math.tanh((a-0.7)/0.28)); }
+  limit.curve = c;
+  chain(n.bReverb.out, n.master, limit, ctx.destination);
+  if (ctx.createMediaStreamDestination){ n.recDest = ctx.createMediaStreamDestination(); limit.connect(n.recDest); }
+  return n;
+}
+const CABS = { // [passa-alta, corpo dB, presença dB, passa-baixa]
+  ir:[75,-2,3,7000], twin:[75,-2,3,7000], ac30:[90,1,5,6000], marshall:[95,3,4,5200], mesa:[70,4,2,4800]
+};
+function set(param, v){ param.setTargetAtTime(v, ctx.currentTime, 0.015); }
+function apply(){
+  if (!nodes) return;
+  const n = nodes, on = cur.on;
+  const insert = (b, active) => { set(b.wet.gain, active?1:0); set(b.dry.gain, active?0:1); };
+  insert(n.bComp, on.comp && cur.comp > 0);
+  set(n.comp.threshold, -10 - cur.comp*0.35); set(n.comp.ratio, 1 + cur.comp*0.09);
+  insert(n.bWah, on.wah); set(n.wah.frequency, cur.wah);
+  insert(n.bDrive, on.drive);
+  n.shaper.curve = driveCurve(cur.drive, 0.12*cur.drive/100);
+  n.stage2.curve = driveCurve(cur.drive*0.6);
+  set(n.tone.frequency, 1200 + cur.tone*75);
+  set(n.level.gain, 1/(1 + cur.drive*0.025));
+  insert(n.bAmp, on.amp);
+  const [hp, body, pres, lp] = CABS[cur.cab];
+  set(n.cabHp.frequency, hp); set(n.cabBody.gain, body); set(n.cabPres.gain, pres);
+  set(n.cabLp.frequency, lp); set(n.cabLp2.frequency, lp*1.15);
+  const useIR = cur.cab === 'ir' && !!irBuffer;
+  set(n.irOut.gain, useIR ? 1 : 0); set(n.cabOut.gain, useIR ? 0 : 1);
+  if (gateReady) set(n.gate.parameters.get('threshold'), on.comp ? Math.pow(cur.gate/100, 2) * 0.12 : 0);
+  insert(n.bEq, on.eq); set(n.bass.gain, cur.bass); set(n.mid.gain, cur.mid); set(n.treble.gain, cur.treble);
+  set(n.lfo.frequency, 0.1 + cur.rate*0.05); set(n.lfoDepth.gain, cur.depth*0.00006);
+  set(n.bMod.wet.gain, on.mod ? 0.7 : 0);
+  set(n.delay.delayTime, cur.time/1000); set(n.fb.gain, on.delay ? cur.fb/100 : 0);
+  set(n.bDelay.wet.gain, on.delay ? cur.dmix/100 : 0);
+  set(n.bReverb.wet.gain, on.reverb ? cur.rmix/100 : 0);
+  set(n.master.gain, cur.master/75 * (cur.trim || 1));
+}
+
+/* ---------- Afinador (método YIN) ---------- */
+function detectPitch(buf, sr){
+  const W = 2048, max = Math.min(Math.floor(sr/60), buf.length - W), min = Math.floor(sr/1000);
+  const d = new Float32Array(max+1); d[0] = 1; let sum = 0;
+  for (let t = 1; t <= max; t++){
+    let s = 0; for (let i = 0; i < W; i++){ const x = buf[i]-buf[i+t]; s += x*x; }
+    sum += s; d[t] = sum ? s*t/sum : 1;
+  }
+  for (let t = min; t < max; t++){
+    if (d[t] < 0.15){
+      while (t+1 < max && d[t+1] < d[t]) t++;
+      const a = d[t-1], b = d[t], c = d[t+1], den = a - 2*b + c;
+      return sr / (t + (den ? (a-c)/(2*den) : 0));
+    }
+  }
+  return 0;
+}
+function noteOf(freq){
+  const midi = Math.round(69 + 12*Math.log2(freq/440));
+  const names = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  return {name: names[midi%12] + (Math.floor(midi/12)-1), cents: Math.round(1200*Math.log2(freq/(440*Math.pow(2,(midi-69)/12))))};
+}
+let ticks = 0;
+const buffer = new Float32Array(4096);
+function monitor(){
+  if (!nodes) return;
+  nodes.analyser.getFloatTimeDomainData(buffer);
+  let s = 0; for (let i = buffer.length-512; i < buffer.length; i++) s += buffer[i]*buffer[i];
+  const rms = Math.sqrt(s/512);
+  $('levelMeter').style.width = Math.min(100, rms*400) + '%';
+  if (++ticks % 5) return;
+  const f = rms > 0.005 ? detectPitch(buffer, ctx.sampleRate) : 0;
+  if (f){
+    const {name, cents} = noteOf(f);
+    $('noteDisplay').textContent = name;
+    $('noteDisplay').style.color = Math.abs(cents) <= 5 ? 'var(--green)' : 'var(--orange)';
+    $('freqDisplay').textContent = `${f.toFixed(1)} Hz • ${Math.abs(cents) <= 5 ? 'afinado' : (cents > 0 ? '+' : '') + cents + ' cents'}`;
+  } else { $('noteDisplay').textContent = '--'; $('freqDisplay').textContent = 'Nível de Entrada USB'; }
+}
+
+/* ---------- Ligar / desligar ---------- */
+async function listDevices(){
+  const sel = $('inputDevice'), chosen = sel.value;
+  const inputs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId);
+  sel.replaceChildren(new Option('Entrada padrão',''), ...inputs.map((d,i) => new Option(d.label || `Entrada ${i+1}`, d.deviceId)));
+  sel.value = inputs.some(d => d.deviceId === chosen) ? chosen : '';
+}
+async function stop(){
+  clearInterval(timer);
+  if (recorder?.state === 'recording') recorder.stop();
+  stream?.getTracks().forEach(t => t.stop());
+  if (ctx) await ctx.close();
+  ctx = nodes = stream = null;
+  $('btnPower').classList.remove('active'); $('btnPower').textContent = 'Ligar áudio';
+  $('btnRec').disabled = true; $('levelMeter').style.width = '0'; $('noteDisplay').textContent = '--';
+  $('audioStatus').textContent = 'ÁUDIO: DESLIGADO';
+}
+async function start(){
+  const id = $('inputDevice').value;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio:{
+      deviceId: id ? {ideal:id} : undefined,
+      echoCancellation:false, noiseSuppression:false, autoGainControl:false, latency:0
+    }});
+    ctx = new AudioContext({latencyHint:'interactive'});
+    await ctx.resume();
+    await loadGate(); await decodeIR();
+    nodes = build(); apply();
+    timer = setInterval(monitor, 20);
+    await listDevices();
+    $('btnPower').classList.add('active'); $('btnPower').textContent = 'Desligar áudio';
+    $('btnRec').disabled = !window.MediaRecorder;
+    const ms = Math.round(((ctx.baseLatency||0) + (ctx.outputLatency||0))*1000);
+    $('audioStatus').textContent = 'ÁUDIO: LIGADO' + (ms ? ` • SAÍDA ~${ms} ms` : '');
+  } catch(err) {
+    await stop();
+    $('audioStatus').textContent = 'ERRO DE ÁUDIO: ' + (err.name === 'NotAllowedError' ? 'PERMITA O MICROFONE' : err.message);
+  }
+}
+async function guarded(fn){ if (starting) return; starting = true; try { await fn(); } finally { starting = false; } }
+$('btnPower').onclick = () => guarded(() => ctx ? stop() : start());
+$('inputDevice').onchange = () => guarded(async () => { storeSet('ampstudio-input', $('inputDevice').value); if (ctx) { await stop(); await start(); } });
+
+$('btnRec').onclick = () => {
+  if (recorder?.state === 'recording') return recorder.stop();
+  const chunks = [];
+  recorder = new MediaRecorder(nodes.recDest.stream);
+  recorder.ondataavailable = e => chunks.push(e.data);
+  recorder.onstop = () => {
+    const type = recorder.mimeType, url = URL.createObjectURL(new Blob(chunks, {type}));
+    $('player').src = url;
+    $('download').href = url; $('download').download = 'gravacao.' + (type.includes('mp4') ? 'm4a' : 'webm'); $('download').hidden = false;
+    $('btnRec').textContent = 'Gravar';
+  };
+  recorder.start(); $('btnRec').textContent = 'Parar gravação';
+};
+
+/* ---------- Knobs ---------- */
+function drawKnob(f){ const el = $(f); el.parentElement.style.setProperty('--p', (el.value - el.min)/(el.max - el.min)); }
+FIELDS.forEach(f => {
+  const el = $(f), k = document.createElement('div'); k.className = 'knob';
+  el.before(k); k.append(el);
+  let y, start;
+  const put = v => { el.value = v; el.dispatchEvent(new Event('input')); };
+  k.onpointerdown = e => { y = e.clientY; start = +el.value; k.setPointerCapture(e.pointerId); el.focus({preventScroll:true}); e.preventDefault(); };
+  k.onpointermove = e => { if (k.hasPointerCapture(e.pointerId)) put(Math.round(start + (y - e.clientY)/160*(el.max - el.min))); };
+  k.ondblclick = () => put(bank[index][f]);
+});
+function say(t){ $('toolStatus').textContent = t; }
+function markDirty(){
+  const same = FIELDS.every(f => cur[f] === bank[index][f]) && cur.cab === bank[index].cab && PEDALS.every(k => cur.on[k] === bank[index].on[k]);
+  $('lcdTitle').classList.toggle('dirty', !same);
+}
+
+/* ---------- Navegação e modo palco ---------- */
+const step = d => load((index + d + 20) % 20);
+$('btnPrev').onclick = () => step(-1);
+$('btnNext').onclick = () => step(1);
+function stage(on){ document.body.classList.toggle('stage', on); $('btnStage').textContent = on ? 'Sair do palco' : 'Modo palco'; }
+$('btnStage').onclick = () => stage(!document.body.classList.contains('stage'));
+// Pedais Bluetooth/USB que funcionam como teclado mandam setas ou PageUp/PageDown
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') return stage(false);
+  if (['INPUT','SELECT','AUDIO'].includes(e.target.tagName) || e.repeat) return;
+  const d = ['ArrowRight','PageDown'].includes(e.key) ? 1 : ['ArrowLeft','PageUp'].includes(e.key) ? -1 : 0;
+  if (d){ e.preventDefault(); step(d); }
+});
+
+/* ---------- Tap tempo e metrônomo ---------- */
+let taps = [], metro = null;
+const bpm = () => Math.min(240, Math.max(40, +$('bpm').value || 100));
+$('btnTap').onclick = () => {
+  const t = performance.now();
+  if (taps.length && t - taps[taps.length-1] > 2000) taps = [];
+  taps.push(t); taps = taps.slice(-5);
+  if (taps.length < 2) return say('Toque de novo no tempo da música');
+  const ms = (t - taps[0])/(taps.length-1);
+  $('bpm').value = Math.round(Math.min(240, Math.max(40, 60000/ms)));
+  cur.time = Math.round(Math.min(900, Math.max(40, 60000/bpm())));
+  render(); apply(); say(`Delay em ${cur.time} ms`);
+};
+function stopMetro(){ clearInterval(metro.timer); metro.ac.close(); metro = null; $('btnMetro').setAttribute('aria-pressed', false); }
+$('btnMetro').onclick = () => {
+  if (metro) return stopMetro();
+  const ac = new AudioContext(); let next = ac.currentTime + 0.05, beat = 0;
+  metro = {ac, beats:0, timer:setInterval(() => {
+    while (next < ac.currentTime + 0.15){
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = beat++ % 4 ? 1000 : 1500; g.gain.setValueAtTime(0.25, next); g.gain.exponentialRampToValueAtTime(0.001, next + 0.04);
+      o.connect(g).connect(ac.destination); o.start(next); o.stop(next + 0.05);
+      next += 60/bpm(); metro.beats++;
+    }
+  }, 25)};
+  $('btnMetro').setAttribute('aria-pressed', true);
+};
+
+/* ---------- Pedal MIDI ---------- */
+let midiMap = {}, learning = null;
+try { midiMap = JSON.parse(storeGet('ampstudio-midi')) || {}; } catch(e) {}
+function onMidi({data}){
+  const [status, a, b] = data, type = status & 0xf0;
+  if (type === 0xC0 && !learning && a < 20) return load(a);
+  if (!((type === 0xB0 && b >= 64) || (type === 0x90 && b > 0) || type === 0xC0)) return;
+  const id = `${type}:${a}`;
+  if (learning === 'next'){ midiMap = {next:id}; learning = 'prev'; return say('Agora pise no pedal ANTERIOR'); }
+  if (learning === 'prev'){
+    if (id === midiMap.next) return;
+    midiMap.prev = id; learning = null; storeSet('ampstudio-midi', JSON.stringify(midiMap)); return say('Pedal MIDI configurado');
+  }
+  if (id === midiMap.next) step(1); else if (id === midiMap.prev) step(-1);
+}
+async function midi(ask){
+  if (!navigator.requestMIDIAccess) return say('Este navegador não tem suporte a MIDI');
+  try {
+    const access = await navigator.requestMIDIAccess();
+    const bind = () => access.inputs.forEach(i => i.onmidimessage = onMidi);
+    access.onstatechange = bind; bind();
+    if (!ask) return;
+    if (!access.inputs.size) return say('Nenhum pedal MIDI encontrado');
+    learning = 'next'; say('Pise no pedal PRÓXIMO');
+  } catch(e) { say('Acesso ao MIDI não permitido'); }
+}
+$('btnMidi').onclick = () => midi(true);
+
+/* ---------- IR de gabinete ---------- */
+$('irFile').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  if (file.size > 1e6) return say('IR muito grande (máximo 1 MB)');
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes.slice().buffer);
+    let bin = ''; bytes.forEach(x => bin += String.fromCharCode(x)); irData = btoa(bin);
+  } catch(err) { return say('Não consegui ler esse arquivo .wav'); }
+  const kept = storeSet('ampstudio-ir', irData);
+  cur.cab = 'ir'; cur.on.amp = true; render();
+  if (ctx) await guarded(async () => { await stop(); await start(); apply(); });
+  say(`IR carregado: ${file.name.slice(0,30)}${kept ? '' : ' (vale só até fechar a página)'}`);
+};
+
+/* ---------- Entrada lembrada e instalação ---------- */
+const savedInput = storeGet('ampstudio-input');
+if (savedInput){ $('inputDevice').add(new Option('Última entrada usada', savedInput)); $('inputDevice').value = savedInput; }
+if (Object.keys(midiMap).length) midi(false);
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && document.querySelector('link[rel=manifest]'))
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+
+load(0);
+
+</script>
+</body>
+</html>
